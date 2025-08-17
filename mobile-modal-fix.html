@@ -1,0 +1,200 @@
+<style>
+  .no-bullet{list-style:none;padding:0;margin:0;max-width:480px;color:#111;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  .info-item{margin-bottom:12px}
+  .info-trigger{
+    display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:12px;background:#f8f8f8;
+    border:1px solid #ececec;font-weight:600;cursor:pointer;text-decoration:none;color:inherit;
+    transition:transform .15s ease,background .15s ease
+  }
+  .info-trigger:hover{background:#f3f3f3;transform:translateY(-1px)}
+  .info-trigger .icon{opacity:.9;font-size:16px;line-height:1;display:inline-block;min-width:20px;text-align:center}
+
+  .tip-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .18s ease;z-index:9998}
+  .tip-backdrop.active{opacity:1;pointer-events:auto}
+
+  .sticky-tip{
+    position:fixed;left:0;right:0;bottom:0;transform:translateY(100%);
+    background:#fff;border-top-left-radius:16px;border-top-right-radius:16px;
+    box-shadow:0 -8px 28px rgba(0,0,0,.12);z-index:9999;transition:transform .22s ease;will-change:transform;
+    max-height:75vh;overflow:auto
+  }
+  .sticky-tip.active{transform:translateY(0)}
+  .sticky-tip__header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 0}
+  .sticky-tip__grabber{width:40px;height:4px;border-radius:999px;background:#ddd;margin:10px auto 6px}
+  .sticky-tip__title{font-size:16px;font-weight:700;margin:0;padding:0 16px 8px}
+  .sticky-tip__content{padding:0 16px 16px;font-size:15px;line-height:1.55;color:#333;max-width:880px;margin:0 auto}
+
+  .tip-close{
+    border:none;background:transparent;cursor:pointer;width:36px;height:36px;border-radius:10px;
+    display:inline-flex;align-items:center;justify-content:center;line-height:0
+  }
+  .tip-close:hover{background:#f5f5f5}
+  .tip-close:focus{outline:2px solid #111;outline-offset:2px}
+  .tip-close svg{width:18px;height:18px;display:block}
+
+  @media (max-width: 768px){
+    .sticky-tip{
+      top:50%;left:50%;right:auto;bottom:auto;
+      width:min(92vw,560px);max-height:70vh;overflow:auto;border-radius:16px;
+      box-shadow:0 10px 36px rgba(0,0,0,.18);
+      transform:translate(-50%, -50%) translateY(100vh);
+    }
+    .sticky-tip.active{transform:translate(-50%, -50%) translateY(0)}
+    .sticky-tip__grabber{display:none}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .sticky-tip,.tip-backdrop,.info-trigger{transition:none}
+  }
+</style>
+
+<ul class="no-bullet" id="helpList">
+  <li class="info-item" data-title="Kask Beden Tablosu" data-info='
+    <p>Kask bedeninizi doğru seçmek için tablomuzu inceleyin.</p>
+    <p style="margin-top:10px"><a href="#beden">Beden tablosunu görüntüle</a></p>
+  '>
+    <div class="info-trigger" role="button" tabindex="0">
+      <span class="icon">📐</span> 
+      Kask Beden Tablosu
+    </div>
+  </li>
+
+  <li class="info-item" data-title="Kolay İade İmkanı" data-info='
+    <p>Sitemizden yaptığınız alışverişlerde <strong>14 iş günü</strong> içinde, ürün kullanılmadıysa ve ambalajı zarar görmediyse ücretsiz iade alıyoruz.</p>
+    <p><strong>Aras Kargo iade kodu:</strong> 1034209101810</p>
+  '>
+    <div class="info-trigger" role="button" tabindex="0">
+      <span class="icon">🔄</span> 
+      Kolay İade İmkanı
+    </div>
+  </li>
+
+  <li class="info-item" data-title="Orijinal Ürün Garantisi" data-info='
+    <p>Tüm ürünlerimiz lisanslı, garantili ve %100 orijinaldir.</p>
+  '>
+    <div class="info-trigger" role="button" tabindex="0">
+      <span class="icon">🛡️</span> 
+      Orijinal Ürün Garantisi
+    </div>
+  </li>
+</ul>
+
+<div class="tip-backdrop" id="tipBackdrop" aria-hidden="true"></div>
+<div class="sticky-tip" id="stickyTip" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="sticky-tip__grabber" aria-hidden="true"></div>
+  <div class="sticky-tip__header">
+    <h3 class="sticky-tip__title" id="tipTitle">Bilgi</h3>
+    <button type="button" class="tip-close" id="tipClose" aria-label="Kapat" title="Kapat">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M6 6L18 18M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span style="position:absolute;left:-9999px">×</span>
+    </button>
+  </div>
+  <div class="sticky-tip__content"><div id="tipBody">…</div></div>
+</div>
+
+<script>
+(function(){
+  const list = document.getElementById('helpList');
+  const sheet = document.getElementById('stickyTip');
+  const titleEl = document.getElementById('tipTitle');
+  const body = document.getElementById('tipBody');
+  const closeBtn = document.getElementById('tipClose');
+  const backdrop = document.getElementById('tipBackdrop');
+  let isOpen = false;
+  let hasBeenInteracted = false;
+
+  function openSheet({title, html}){
+    if (!hasBeenInteracted) return; // Sadece kullanıcı etkileşiminden sonra aç
+    
+    titleEl.textContent = title || 'Bilgi';
+    body.innerHTML = html || '';
+    sheet.classList.add('active');
+    backdrop.classList.add('active');
+    sheet.setAttribute('aria-hidden','false');
+    backdrop.setAttribute('aria-hidden','false');
+    isOpen = true;
+    
+    // Focus sadece desktop'ta ver, mobile'da sorun çıkarabilir
+    if (window.innerWidth > 768) {
+      setTimeout(() => closeBtn.focus({preventScroll:true}), 100);
+    }
+  }
+
+  function closeSheet(){
+    sheet.classList.remove('active');
+    backdrop.classList.remove('active');
+    sheet.setAttribute('aria-hidden','true');
+    backdrop.setAttribute('aria-hidden','true');
+    isOpen = false;
+  }
+
+  // İlk kullanıcı etkileşimini yakala
+  function markInteraction() {
+    hasBeenInteracted = true;
+  }
+
+  // Sadece kullanıcı tıklamasıyla aç (isTrusted koruması)
+  list.addEventListener('click', (e)=>{
+    if(!e.isTrusted) return;
+    markInteraction();
+    
+    const trig = e.target.closest('.info-trigger');
+    if(!trig) return;
+    e.preventDefault();
+    
+    const item = trig.closest('.info-item');
+    if(!item) return;
+
+    if(isOpen && body.dataset.ownerId === item.dataset._id){ 
+      closeSheet(); 
+      return; 
+    }
+    
+    item.dataset._id = item.dataset._id || (Date.now()+'-'+Math.random());
+    body.dataset.ownerId = item.dataset._id;
+
+    openSheet({
+      title: item.getAttribute('data-title'),
+      html: item.getAttribute('data-info')
+    });
+  });
+
+  // Klavye ile açma: Enter/Space
+  list.addEventListener('keydown', (e)=>{
+    if(!e.isTrusted) return;
+    markInteraction();
+    
+    const trig = e.target.closest('.info-trigger');
+    if(!trig) return;
+    if(e.key === 'Enter' || e.key === ' '){
+      e.preventDefault();
+      trig.click();
+    }
+  });
+
+  // Kapatma: X, backdrop ve ESC
+  closeBtn.addEventListener('click', (e)=>{ 
+    if(!e.isTrusted) return; 
+    closeSheet(); 
+  });
+  
+  backdrop.addEventListener('click', (e)=>{ 
+    if(!e.isTrusted) return; 
+    closeSheet(); 
+  });
+  
+  document.addEventListener('keydown', (e)=>{ 
+    if(e.key==='Escape' && isOpen) closeSheet(); 
+  });
+
+  // Güvenlik: Sayfa yüklenirken ve gösterilirken açık olmasın
+  window.addEventListener('load', ()=>{ closeSheet(); });
+  window.addEventListener('pageshow', ()=>{ closeSheet(); });
+  window.addEventListener('DOMContentLoaded', ()=>{ closeSheet(); });
+  
+  // Sayfa ilk yüklendiğinde kesinlikle kapalı olsun
+  closeSheet();
+})();
+</script>
